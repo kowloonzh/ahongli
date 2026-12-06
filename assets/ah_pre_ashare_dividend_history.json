@@ -1,0 +1,157 @@
+{
+  "ledger_id": "ahongli-pre-ashare-h-dividend-history",
+  "version": "1",
+  "scope": "Immutable pre-A-share fiscal-year regular DPS for CSI 300 A+H returnees (H-share listed before A-share). Used strictly for v2 consecutive_dividend_years and dps_cut_count_10y via same-currency year-over-year comparison up to first_ashare_full_year; never mixed into A-share yield, 5y CNY DPS CAGR, or forward DPS.",
+  "issuers": {
+    "600941.SH": {
+      "name": "中国移动",
+      "h_code": "00941.HK",
+      "h_list_date": "1997-10-23",
+      "a_list_date": "2022-01-05",
+      "first_ashare_full_year": 2022,
+      "currency": "HKD",
+      "basis": "Fiscal-year ordinary cash dividend per share (interim + final in declared HKD, excluding one-off special dividends such as FY2017 20th-anniversary HK$3.20). FY2022 HK$4.41 is the bridge year matching the first full A-share fiscal year.",
+      "sources": [
+        "China Mobile Limited Annual Reports 2006-2022 (HKEX / Form 20-F)"
+      ],
+      "annual_regular_dps": {
+        "2006": 1.383,
+        "2007": 1.997,
+        "2008": 2.743,
+        "2009": 2.804,
+        "2010": 3.014,
+        "2011": 3.327,
+        "2012": 3.411,
+        "2013": 3.311,
+        "2014": 2.920,
+        "2015": 2.721,
+        "2016": 2.732,
+        "2017": 3.205,
+        "2018": 3.217,
+        "2019": 3.250,
+        "2020": 3.290,
+        "2021": 4.060,
+        "2022": 4.410
+      }
+    },
+    "601728.SH": {
+      "name": "中国电信",
+      "h_code": "00728.HK",
+      "h_list_date": "2002-11-15",
+      "a_list_date": "2021-08-20",
+      "first_ashare_full_year": 2021,
+      "currency": "HKD",
+      "basis": "Fiscal-year ordinary cash dividend per share in HKD (annual final dividend for FY2006-FY2021; FY2021 official HKD payout HK$0.1972 = RMB 0.1700 serves as the same-currency bridge year).",
+      "sources": [
+        "China Telecom Corporation Limited Annual Reports 2006-2021 (HKEX)"
+      ],
+      "annual_regular_dps": {
+        "2006": 0.085,
+        "2007": 0.085,
+        "2008": 0.085,
+        "2009": 0.085,
+        "2010": 0.085,
+        "2011": 0.085,
+        "2012": 0.085,
+        "2013": 0.095,
+        "2014": 0.095,
+        "2015": 0.095,
+        "2016": 0.105,
+        "2017": 0.115,
+        "2018": 0.125,
+        "2019": 0.125,
+        "2020": 0.125,
+        "2021": 0.1972
+      }
+    },
+    "601077.SH": {
+      "name": "渝农商行",
+      "h_code": "03618.HK",
+      "h_list_date": "2010-12-16",
+      "a_list_date": "2019-10-29",
+      "first_ashare_full_year": 2019,
+      "currency": "CNY",
+      "basis": "Fiscal-year pre-tax ordinary cash dividend per share declared in RMB (no final dividend for IPO year FY2010; FY2019 RMB 0.230 is the bridge year matching A-share).",
+      "sources": [
+        "Chongqing Rural Commercial Bank Annual Reports 2010-2019 (HKEX)"
+      ],
+      "annual_regular_dps": {
+        "2010": 0.0,
+        "2011": 0.140,
+        "2012": 0.170,
+        "2013": 0.190,
+        "2014": 0.200,
+        "2015": 0.200,
+        "2016": 0.200,
+        "2017": 0.200,
+        "2018": 0.200,
+        "2019": 0.230
+      }
+    },
+    "601658.SH": {
+      "name": "邮储银行",
+      "h_code": "01658.HK",
+      "h_list_date": "2016-09-28",
+      "a_list_date": "2019-12-10",
+      "first_ashare_full_year": 2019,
+      "currency": "CNY",
+      "basis": "Fiscal-year pre-tax ordinary cash dividend per share declared in RMB (FY2016-FY2019; FY2019 RMB 0.2102 is the bridge year matching A-share).",
+      "sources": [
+        "Postal Savings Bank of China Annual Reports 2016-2019 (HKEX)"
+      ],
+      "annual_regular_dps": {
+        "2016": 0.0737,
+        "2017": 0.1471,
+        "2018": 0.1937,
+        "2019": 0.2102
+      }
+    },
+    "601916.SH": {
+      "name": "浙商银行",
+      "h_code": "02016.HK",
+      "h_list_date": "2016-03-30",
+      "a_list_date": "2019-11-26",
+      "first_ashare_full_year": 2019,
+      "currency": "CNY",
+      "basis": "Fiscal-year pre-tax ordinary cash dividend per share declared in RMB (no ordinary final cash dividend declared for FY2018; FY2019 RMB 0.240 is the bridge year matching A-share).",
+      "sources": [
+        "China Zheshang Bank Annual Reports 2016-2019 (HKEX)"
+      ],
+      "annual_regular_dps": {
+        "2016": 0.170,
+        "2017": 0.170,
+        "2018": 0.0,
+        "2019": 0.240
+      }
+    },
+    "600938.SH": {
+      "name": "中国海油",
+      "h_code": "00883.HK",
+      "h_list_date": "2001-02-28",
+      "a_list_date": "2022-04-21",
+      "first_ashare_full_year": 2022,
+      "currency": "HKD",
+      "basis": "Fiscal-year cash dividend per share in declared HKD (interim + final; FY2021 includes HK$0.30 interim plus HK$1.18 special dividend explicitly declared in lieu of FY2021 final dividend upon A-share IPO; FY2022 HK$1.45 regular interim + final is the bridge year).",
+      "sources": [
+        "CNOOC Limited Annual Reports 2008-2022 (HKEX)"
+      ],
+      "annual_regular_dps": {
+        "2008": 0.40,
+        "2009": 0.40,
+        "2010": 0.46,
+        "2011": 0.53,
+        "2012": 0.47,
+        "2013": 0.57,
+        "2014": 0.57,
+        "2015": 0.50,
+        "2016": 0.35,
+        "2017": 0.50,
+        "2018": 0.70,
+        "2019": 0.78,
+        "2020": 0.45,
+        "2021": 1.48,
+        "2022": 1.45
+      }
+    }
+  }
+}

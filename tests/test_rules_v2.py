@@ -32,6 +32,67 @@ class DpsCutProfileTest(unittest.TestCase):
 
         self.assertEqual(rules_v2.dps_cut_profile(dps, 2015)["dps_cut_count_10y"], 0)
 
+    def test_pre_ashare_h_ledger_extends_streak_and_checks_full_10y_cuts_in_same_currency(self):
+        ledger = rules_v2.load_pre_ashare_dividend_ledger()
+        self.assertTrue(ledger["sha256"])
+
+        mobile = rules_v2.v2_factor_fields(
+            {
+                "ts_code": "600941.SH",
+                "is_financial": False,
+                "dividend_anchor_year": 2025,
+                "consecutive_dividend_years": 5,
+                "annual_comparable_dps_json": json.dumps(
+                    {"2021": 2.0939, "2022": 3.8738, "2023": 4.4096, "2024": 4.6705, "2025": 4.7037}
+                ),
+                "annual_profit_dedt_json": "{}",
+            },
+            None,
+        )
+        self.assertEqual(mobile["a_share_consecutive_dividend_years"], 5.0)
+        self.assertEqual(mobile["consecutive_dividend_years"], 20)
+        self.assertEqual(mobile["consecutive_dividend_years_capped"], 15)
+        self.assertEqual(mobile["dps_cut_count_10y"], 0)
+        self.assertEqual(mobile["dividend_history_source"], "a_share_plus_pre_ashare_h_share:00941.HK")
+
+        # Post-A-share gap (Zheshang Bank skipped FY2021) must NOT be bridged by H-share history,
+        # while the pre-A-share FY2018 skip IS honestly caught in the 10-year cut window.
+        czbank = rules_v2.v2_factor_fields(
+            {
+                "ts_code": "601916.SH",
+                "is_financial": True,
+                "dividend_anchor_year": 2025,
+                "consecutive_dividend_years": 4,
+                "annual_comparable_dps_json": json.dumps(
+                    {"2019": 0.24, "2020": 0.161, "2022": 0.21, "2023": 0.164, "2024": 0.156, "2025": 0.131}
+                ),
+                "annual_profit_dedt_json": "{}",
+            },
+            None,
+        )
+        self.assertEqual(czbank["consecutive_dividend_years"], 4)
+        self.assertEqual(czbank["dps_cut_count_10y"], 5)
+        self.assertEqual(czbank["dps_cut_years_10y"], "2018,2020,2021,2023,2025")
+
+        # CNOOC pre-A-share oil-cycle cuts (2016, 2020) are honestly included alongside A-share cuts (2023, 2025).
+        cnooc = rules_v2.v2_factor_fields(
+            {
+                "ts_code": "600938.SH",
+                "is_financial": False,
+                "dividend_anchor_year": 2025,
+                "consecutive_dividend_years": 5,
+                "annual_comparable_dps_json": json.dumps(
+                    {"2021": 1.007, "2022": 2.292, "2023": 1.141, "2024": 1.282, "2025": 1.145}
+                ),
+                "annual_profit_dedt_json": "{}",
+            },
+            None,
+        )
+        self.assertEqual(cnooc["consecutive_dividend_years"], 18)
+        self.assertEqual(cnooc["consecutive_dividend_years_capped"], 15)
+        self.assertEqual(cnooc["dps_cut_count_10y"], 4)
+        self.assertEqual(cnooc["dps_cut_years_10y"], "2016,2020,2023,2025")
+
 
 class ProfitCycleProfileTest(unittest.TestCase):
     def test_ratio_and_drawdown(self):

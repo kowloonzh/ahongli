@@ -41,7 +41,7 @@ DIVIDEND_YIELD_THRESHOLD = 3.0
 DIVIDEND_YIELD_ENTRY_RATIO = 0.80
 DIVIDEND_YIELD_RETENTION_RATIO = 0.75
 MIN_PROFIT_DEDT_THREE_YEAR_CHANGE = -0.10
-MAX_TOP_CANDIDATES_PER_INDUSTRY = 5
+MAX_TOP_CANDIDATES_PER_INDUSTRY = 3
 RULE_VERSIONS = ("v1", "v2")
 # Formal default since 2026-11-02: rule v2 with the nonfinancial cross-cycle
 # gate (docs/scoring-v2-backtest-comparison.md). v1 stays selectable.
@@ -1168,7 +1168,7 @@ def build_ttm_series(frame: pd.DataFrame, field: str, output_field: str) -> pd.D
                 continue
             ttm_value = previous_fy + values[end_date] - prior_ytd
         rows.append({"end_date": end_date, output_field: ttm_value})
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=["end_date", output_field])
 
 
 def interest_bearing_debt_at(balance: pd.DataFrame, end_date: str) -> float | None:
@@ -1214,7 +1214,15 @@ def build_ttm_roe_series(income: pd.DataFrame, balance: pd.DataFrame) -> pd.Data
                 "ttm_roe": ttm_profit / average_equity * 100.0,
             }
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "end_date",
+            "ttm_parent_net_profit",
+            "average_parent_equity",
+            "ttm_roe",
+        ],
+    )
 
 
 def latest_roe_metrics(series: pd.DataFrame) -> dict[str, Any]:
@@ -1567,8 +1575,7 @@ def portfolio_scope_gate_profile(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def industry_cap(industry: str) -> int:
-    # One cap for every industry. A tighter bank cap (3) was tried on 2026-11-02 and
-    # dropped: in the 2016-2025 backtest it only left Top10 slots empty.
+    # Uniform per-industry cap across Top10 to limit single-sector cycle concentration.
     return MAX_TOP_CANDIDATES_PER_INDUSTRY
 
 

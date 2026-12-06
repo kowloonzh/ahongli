@@ -23,8 +23,10 @@ unless ``--rule-param`` overrides are given.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -76,6 +78,9 @@ QUALITY_FACTOR_WEIGHTS = {
 }
 EXTRA_CSV_FIELDS = [
     "rule_version",
+    "a_share_consecutive_dividend_years",
+    "dividend_history_source",
+    "dividend_history_ledger_sha256",
     "dps_cut_count_10y",
     "dps_cut_years_10y",
     "consecutive_dividend_years_capped",
@@ -92,6 +97,26 @@ EXTRA_CSV_FIELDS = [
     "quality_score",
     "cycle_percentile",
 ]
+PRE_ASHARE_LEDGER_PATH = Path(__file__).resolve().parents[1] / "assets" / "ah_pre_ashare_dividend_history.json"
+_LEDGER_CACHE: dict[Path, dict[str, Any]] = {}
+
+
+def load_pre_ashare_dividend_ledger(path: Path | None = None) -> dict[str, Any]:
+    """Load the audited immutable pre-A-share H-share dividend ledger."""
+    ledger_path = Path(path) if path else PRE_ASHARE_LEDGER_PATH
+    cached = _LEDGER_CACHE.get(ledger_path)
+    if cached is not None:
+        return cached
+    if not ledger_path.exists():
+        empty = {"ledger_id": "", "version": "", "issuers": {}, "sha256": ""}
+        _LEDGER_CACHE[ledger_path] = empty
+        return empty
+    raw = ledger_path.read_bytes()
+    payload = json.loads(raw.decode("utf-8"))
+    payload["sha256"] = hashlib.sha256(raw).hexdigest()
+    payload["source_path"] = str(ledger_path)
+    _LEDGER_CACHE[ledger_path] = payload
+    return payload
 
 
 def resolve_params(overrides: dict[str, Any] | None = None) -> dict[str, float | None]:
@@ -123,16 +148,62 @@ def _int_keyed(payload: Any) -> dict[int, float]:
     return {int(year): float(value) for year, value in (payload or {}).items()}
 
 
-def dps_cut_profile(annual_dps: dict[int, float], anchor: int, years: int = HISTORY_YEARS) -> dict[str, Any]:
+def unified_consecutive_dividend_years(
+    annual_dps: dict[int, float],
+    anchor: int,
+    h_entry: dict[str, Any] | None = None,
+) -> tuple[int, bool]:
+    """Count uninterrupted paying years through ``anchor``.
+
+    For A+H returnees present in the audited pre-A-share ledger, years strictly
+    before ``first_ashare_full_year`` may extend the streak using verified
+    pre-A-share H-share ordinary dividends. A gap in or after
+    ``first_ashare_full_year`` always stops the streak.
+    """
+    first_full = int(h_entry["first_ashare_full_year"]) if h_entry else None
+    h_dps = _int_keyed(h_entry.get("annual_regular_dps")) if h_entry else {}
+    consecutive = 0
+    used_h = False
+    cursor = anchor
+    while True:
+        if annual_dps.get(cursor, 0.0) > 0:
+            consecutive += 1
+            cursor -= 1
+            continue
+        if first_full is not None and cursor < first_full and h_dps.get(cursor, 0.0) > 0:
+            consecutive += 1
+            used_h = True
+            cursor -= 1
+            continue
+        break
+    return consecutive, used_h
+
+
+def dps_cut_profile(
+    annual_dps: dict[int, float],
+    anchor: int,
+    years: int = HISTORY_YEARS,
+    h_entry: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Count years in the last ``years`` whose comparable DPS fell below 95% of the prior year.
 
     A year counts only when the prior year paid, so a company's first payment
-    is never a cut; a paying year followed by no payment is.
+    is never a cut; a paying year followed by no payment is. When ``h_entry``
+    is provided, years ``<= first_ashare_full_year`` are compared within the
+    H-share declaration currency so currency changes and partial IPO years
+    never create false cuts or hide real pre-A-share cuts.
     """
+    first_full = int(h_entry["first_ashare_full_year"]) if h_entry else None
+    h_dps = _int_keyed(h_entry.get("annual_regular_dps")) if h_entry else {}
     cuts = []
     for year in range(anchor - years + 1, anchor + 1):
-        prior = annual_dps.get(year - 1, 0.0)
-        if prior > 0 and annual_dps.get(year, 0.0) < DPS_CUT_RATIO * prior:
+        if first_full is not None and year <= first_full and h_dps:
+            prior = h_dps.get(year - 1, 0.0)
+            current = h_dps.get(year, 0.0)
+        else:
+            prior = annual_dps.get(year - 1, 0.0)
+            current = annual_dps.get(year, 0.0)
+        if prior > 0 and current < DPS_CUT_RATIO * prior:
             cuts.append(year)
     return {"dps_cut_count_10y": len(cuts), "dps_cut_years_10y": ",".join(map(str, cuts))}
 
@@ -216,20 +287,47 @@ def v2_factor_fields(
     record: dict[str, Any],
     fina_indicator: pd.DataFrame | None,
     income_interest: pd.DataFrame | None = None,
+    *,
+    pre_ashare_ledger: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    ledger = pre_ashare_ledger if pre_ashare_ledger is not None else load_pre_ashare_dividend_ledger()
+    ts_code = str(record.get("ts_code") or "")
+    h_entry = (ledger.get("issuers") or {}).get(ts_code)
     anchor = strategy.finite_float(record.get("dividend_anchor_year"))
-    fields: dict[str, Any] = {"rule_version": RULE_VERSION}
-    consecutive = strategy.finite_float(record.get("consecutive_dividend_years"))
+    a_share_consecutive = strategy.finite_float(
+        record.get("a_share_consecutive_dividend_years")
+        if record.get("a_share_consecutive_dividend_years") not in (None, "")
+        else record.get("consecutive_dividend_years")
+    )
+    fields: dict[str, Any] = {
+        "rule_version": RULE_VERSION,
+        "a_share_consecutive_dividend_years": a_share_consecutive,
+        "dividend_history_source": (
+            f"a_share_plus_pre_ashare_h_share:{h_entry['h_code']}"
+            if h_entry and h_entry.get("h_code")
+            else "a_share_only"
+        ),
+        "dividend_history_ledger_sha256": str(ledger.get("sha256") or "") if h_entry else "",
+    }
+    consecutive = a_share_consecutive
+    if anchor is not None:
+        anchor_year = int(anchor)
+        a_share_dps = _int_keyed(record.get("annual_comparable_dps_json"))
+        if h_entry:
+            unified_years, _ = unified_consecutive_dividend_years(a_share_dps, anchor_year, h_entry)
+            consecutive = float(unified_years)
+            fields["consecutive_dividend_years"] = unified_years
+        fields["consecutive_dividend_years_capped"] = (
+            min(consecutive, CONSECUTIVE_YEARS_CAP) if consecutive is not None else None
+        )
+        fields.update(dps_cut_profile(a_share_dps, anchor_year, h_entry=h_entry))
+        fields.update(profit_cycle_profile(_int_keyed(record.get("annual_profit_dedt_json")), anchor_year))
+        if not bool(record.get("is_financial")):
+            fields.update(interest_coverage_profile(fina_indicator, anchor_year, income_interest))
+        return fields
     fields["consecutive_dividend_years_capped"] = (
         min(consecutive, CONSECUTIVE_YEARS_CAP) if consecutive is not None else None
     )
-    if anchor is None:
-        return fields
-    anchor_year = int(anchor)
-    fields.update(dps_cut_profile(_int_keyed(record.get("annual_comparable_dps_json")), anchor_year))
-    fields.update(profit_cycle_profile(_int_keyed(record.get("annual_profit_dedt_json")), anchor_year))
-    if not bool(record.get("is_financial")):
-        fields.update(interest_coverage_profile(fina_indicator, anchor_year, income_interest))
     return fields
 
 
